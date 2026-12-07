@@ -1,36 +1,55 @@
-# This is a basic workflow to help you get started with Actions
+name: Deploy Databricks Bronze
 
-name: CI
-
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch: # Allows manual trigger from the Actions tab
 
-  # Allows you to run this workflow manually from the Actions tab
-  workflow_dispatch:
+env:
+  # Maps to the secrets you set up in the GitHub UI screenshot
+  DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+  DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+  PYTHON_VERSION: '3.10'
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
+  deploy-bronze:
+    name: Validate and Deploy
     runs-on: ubuntu-latest
 
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
+      # 1. Checks-out your repository
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
+      # 2. Set up Python (for linting/validation if needed)
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
 
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+      # 3. Install Databricks CLI (v0.200+)
+      - name: Install Databricks CLI
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+          curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+
+      # 4. Configure Authentication 
+      # (Uses the DATABRICKS_HOST and DATABRICKS_TOKEN env variables set above)
+      - name: Verify Databricks Connection
+        run: |
+          databricks current-user me
+
+      # 5. Validate the bundle configuration 
+      # Note: Change './bronze' to '.' if your databricks.yml is in the root of the repo
+      - name: Validate Databricks Bundle
+        working-directory: ./bronze 
+        run: |
+          databricks bundle validate -t prod
+
+      # 6. Deploy to Databricks
+      # (Change 'prod' to 'dev' if you are deploying to a dev environment)
+      - name: Deploy to Databricks
+        working-directory: ./bronze
+        run: |
+          databricks bundle deploy -t prod
