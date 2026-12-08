@@ -1,48 +1,35 @@
-name: Deploy Databricks Bronze (Dev)
+bundle:
+  name: bronze_dev_bundle
 
-on:
-  # Manual trigger only — no push/PR triggers
-  workflow_dispatch:
+# Free Edition only has one workspace, so we only define 'dev'
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      # The host and token are pulled automatically from the GitHub Actions environment
+      host: ${env.DATABRICKS_HOST}
+      token: ${env.DATABRICKS_TOKEN}
+      
+    # Optional: Use the default catalog for Free Edition
+    variables:
+      catalog: workspace
+      schema: bronze
 
-env:
-  DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-  DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
-  PYTHON_VERSION: '3.10'
-
-jobs:
-  deploy-bronze-dev:
-    name: Validate and Deploy (Dev)
-    runs-on: ubuntu-latest
-
-    steps:
-      # 1. Checkout repository
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      # 2. Set up Python (for linting/validation if needed)
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-
-      # 3. Install Databricks CLI (v0.200+)
-      - name: Install Databricks CLI
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
-
-      # 4. Verify Databricks connection
-      - name: Verify Databricks Connection
-        run: |
-          databricks current-user me
-
-      # 5. Validate the bundle config for dev
-      - name: Validate Databricks Bundle (dev)
-        working-directory: ./bronze
-        run: |
-          databricks bundle validate -t dev
-
-      # 6. Deploy to Databricks (dev)
-      - name: Deploy to Databricks (dev)
-        working-directory: ./bronze
-        run: |
-          databricks bundle deploy -t dev
+# Example Job to test Serverless deployment
+resources:
+  jobs:
+    bronze_ingestion_job:
+      name: "[dev] Bronze Ingestion"
+      # Free Edition Jobs MUST use serverless
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"
+      tasks:
+        - task_key: run_bronze_script
+          environment_key: default
+          # Update this path to point to your actual python script or notebook
+          notebook_task:
+            notebook_path: ./src/ingest_data.py
+            source: WORKSPACE
