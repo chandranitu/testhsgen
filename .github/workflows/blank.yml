@@ -1,25 +1,21 @@
-name: Deploy Databricks Bronze
+name: Deploy Databricks Bronze (Dev)
 
 on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
-  workflow_dispatch: # Allows manual trigger from the Actions tab
+  # Manual trigger only — no push/PR triggers
+  workflow_dispatch:
 
 env:
-  # Maps to the secrets you set up in the GitHub UI screenshot
   DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
   DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
   PYTHON_VERSION: '3.10'
 
 jobs:
-  deploy-bronze:
-    name: Validate and Deploy
+  deploy-bronze-dev:
+    name: Validate and Deploy (Dev)
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Checks-out your repository
+      # 1. Checkout repository
       - name: Checkout code
         uses: actions/checkout@v4
 
@@ -34,22 +30,19 @@ jobs:
         run: |
           curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
 
-      # 4. Configure Authentication 
-      # (Uses the DATABRICKS_HOST and DATABRICKS_TOKEN env variables set above)
+      # 4. Verify Databricks connection
       - name: Verify Databricks Connection
         run: |
           databricks current-user me
 
-      # 5. Validate the bundle configuration 
-      # Note: Change './bronze' to '.' if your databricks.yml is in the root of the repo
-      - name: Validate Databricks Bundle
-        working-directory: ./bronze 
-        run: |
-          databricks bundle validate -t prod
-
-      # 6. Deploy to Databricks
-      # (Change 'prod' to 'dev' if you are deploying to a dev environment)
-      - name: Deploy to Databricks
+      # 5. Validate the bundle config for dev
+      - name: Validate Databricks Bundle (dev)
         working-directory: ./bronze
         run: |
-          databricks bundle deploy -t prod
+          databricks bundle validate -t dev
+
+      # 6. Deploy to Databricks (dev)
+      - name: Deploy to Databricks (dev)
+        working-directory: ./bronze
+        run: |
+          databricks bundle deploy -t dev
